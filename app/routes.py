@@ -45,11 +45,13 @@ load_dotenv()
 mail = Mail()
 s = URLSafeTimedSerializer(os.getenv('FLASK_SECRET_KEY'))  
 task_automator_bp = Blueprint('task_automator', __name__)
+api_bp = Blueprint('api', __name__, url_prefix='/api')
 
 
 
 def register_routes(app):
     app.register_blueprint(task_automator_bp, url_prefix='/task-automator')
+    app.register_blueprint(api_bp)
 
     @app.route('/')
     def index():
@@ -499,6 +501,30 @@ def register_routes(app):
 
 
 
+    @app.route('/admin/analytics')
+    @login_required
+    def analytics():
+        if not current_user.is_admin:
+            flash("Access denied.", "danger")
+            return redirect(url_for('user_dashboard'))
+        
+        total_users = User.query.count()
+        active_users = User.query.filter_by(is_active=True).count()
+        admin_users = User.query.filter_by(is_admin=True).count()
+        total_descriptions = ProductDescription.query.count()
+        total_alerts = PriceAlert.query.count()
+        total_scrapes = ScrapeHistory.query.count()
+        
+        return render_template('analytics.html', 
+                             total_users=total_users,
+                             active_users=active_users,
+                             admin_users=admin_users,
+                             total_descriptions=total_descriptions,
+                             total_alerts=total_alerts,
+                             total_scrapes=total_scrapes)
+
+
+
 
 
     @app.route('/admin/services', methods=['GET', 'POST'])
@@ -544,3 +570,88 @@ def register_routes(app):
         db.session.commit()
         flash(f"{service_name.replace('_', ' ').title()} updated for all users!", "info")
         return redirect(url_for('service_management'))
+
+
+# API Routes
+@api_bp.route('/generate-description', methods=['POST'])
+@login_required
+def api_generate_description():
+    data = request.get_json()
+    if not data or not all(k in data for k in ['product_name', 'category', 'features']):
+        return jsonify({'error': 'Missing required fields: product_name, category, features'}), 400
+    
+    description = generate_product_description(
+        data['product_name'], 
+        data['category'], 
+        data['features']
+    )
+    
+    # Save to database
+    entry = ProductDescription(
+        user_id=current_user.id,
+        product_name=data['product_name'],
+        product_category=data['category'],
+        product_features=data['features'],
+        description=description
+    )
+    db.session.add(entry)
+    db.session.commit()
+    
+    return jsonify({
+        'description': description,
+        'id': entry.id
+    })
+
+@api_bp.route('/scrape', methods=['POST'])
+@login_required
+def api_scrape():
+    data = request.get_json()
+    if not data or 'url' not in data:
+        return jsonify({'error': 'Missing url field'}), 400
+    
+    result = scrape_product_details(data['url'])
+    if result['status'] == 'success':
+        # Save to scrape history if needed
+        return jsonify(result)
+    else:
+        return jsonify({'error': result['message']}), 400
+
+@api_bp.route('/price-alerts', methods=['GET', 'POST'])
+@login_required
+def api_price_alerts():
+    if request.method == 'POST':
+        data = request.get_json()
+        if not data or not all(k in data for k in ['product_name', 'url', 'target_price', 'email']):
+            return jsonify({'error': 'Missing required fields'}), 400
+        
+        alert = PriceAlert(
+            user_id=current_user.id,
+            product_name=data['product_name'],
+            product_url=data['url'],
+            target_price=data['target_price'],
+            email=data['email']
+        )
+        db.session.add(alert)
+        db.session.commit()
+        
+        return jsonify({'message': 'Alert created', 'id': alert.id})
+    
+    alerts = PriceAlert.query.filter_by(user_id=current_user.id).all()
+    return jsonify([{
+        'id': a.id,
+        'product_name': a.product_name,
+        'url': a.product_url,
+        'target_price': a.target_price,
+        'email': a.email
+    } for a in alerts])
+
+@api_bp.route('/price-alerts/<int:alert_id>', methods=['DELETE'])
+@login_required
+def api_delete_alert(alert_id):
+    alert = PriceAlert.query.get_or_404(alert_id)
+    if alert.user_id != current_user.id:
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    db.session.delete(alert)
+    db.session.commit()
+    return jsonify({'message': 'Alert deleted'})
