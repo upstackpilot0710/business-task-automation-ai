@@ -12,3 +12,5 @@ schedule
 secure-smtplib
 Flask-Mail
 selenium
+APScheduler
+playwright

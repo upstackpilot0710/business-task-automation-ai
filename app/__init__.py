@@ -3,6 +3,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 from flask_mail import Mail
+from apscheduler.schedulers.background import BackgroundScheduler
 
 import os
 from dotenv import load_dotenv
@@ -15,6 +16,7 @@ db = SQLAlchemy()
 login_manager = LoginManager()
 csrf = CSRFProtect()
 mail = Mail()
+scheduler = BackgroundScheduler()
 
 def create_app():
     app = Flask(__name__)
@@ -38,6 +40,12 @@ def create_app():
     login_manager.init_app(app)
     csrf.init_app(app)
     mail.init_app(app)
+    scheduler.init_app(app)
+    scheduler.start()
+
+    # Add scheduled job for price alerts
+    from app.services.price_alert import check_price_alerts
+    scheduler.add_job(func=lambda: check_price_alerts(app), trigger="interval", hours=1, id='price_check')
 
     #  Inject CSRF token
     @app.context_processor
