@@ -7,7 +7,7 @@
 
     <!-- Admin Modules Section -->
     <div class="row mb-5">
-        <div class="col-md-6">
+        <div class="col-md-4">
             <div class="card shadow-lg border-0">
                 <div class="card-body text-center bg-light">
                     <h4 class="card-title"><i class="bi bi-person-lines-fill"></i> User Management</h4>
@@ -17,12 +17,22 @@
             </div>
         </div>
 
-        <div class="col-md-6">
+        <div class="col-md-4">
             <div class="card shadow-lg border-0">
                 <div class="card-body text-center bg-light">
                     <h4 class="card-title"><i class="bi bi-sliders"></i> Service Management</h4>
                     <p class="card-text">Toggle SmartBiz services for individual users.</p>
                     <a href="{{ url_for('service_management') }}" class="btn btn-success mt-2">Manage Services</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-lg border-0">
+                <div class="card-body text-center bg-light">
+                    <h4 class="card-title"><i class="bi bi-bar-chart-line"></i> Analytics</h4>
+                    <p class="card-text">View usage statistics and insights.</p>
+                    <a href="{{ url_for('analytics') }}" class="btn btn-info mt-2">View Analytics</a>
                 </div>
             </div>
         </div>
